@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Catatan Piket & Absensi Guru Digital — MTs. Zainul Hasan Genggong</title>
+    <link rel="icon" type="image/png" href="LOGO.png">
     
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,9 +70,9 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <!-- Title & School (Clickable Logo) -->
                 <div class="flex items-center gap-3">
-                    <button onclick="openLogoModal()" class="group relative w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 flex items-center justify-center text-2xl shrink-0 overflow-hidden transition-all" title="Klik untuk ganti logo sekolah">
-                        <span id="school-logo-emoji">🏫</span>
-                        <img id="school-logo-img" src="" alt="Logo Sekolah" class="hidden w-full h-full object-contain p-1">
+                    <button onclick="openLogoModal()" class="group relative w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 flex items-center justify-center text-2xl shrink-0 overflow-hidden transition-all" title="Logo MTs. Zainul Hasan Genggong">
+                        <span id="school-logo-emoji" class="hidden">🏫</span>
+                        <img id="school-logo-img" src="LOGO.png" alt="Logo Sekolah" class="w-full h-full object-contain p-0.5" onerror="this.classList.add('hidden'); document.getElementById('school-logo-emoji').classList.remove('hidden');">
                         <span class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                             <i data-lucide="camera" class="w-4 h-4 text-white"></i>
                         </span>
@@ -408,7 +409,7 @@
     <div id="logo-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-bold text-slate-900 dark:text-white">Ganti Logo Sekolah</h3>
+                <h3 class="font-bold text-slate-900 dark:text-white">Logo Sekolah</h3>
                 <button onclick="closeLogoModal()" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -416,19 +417,19 @@
             <div class="p-5 space-y-4">
                 <div class="flex flex-col items-center gap-3">
                     <div class="w-24 h-24 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-5xl overflow-hidden">
-                        <span id="logo-preview-emoji">🏫</span>
-                        <img id="logo-preview-img" src="" alt="Preview Logo" class="hidden w-full h-full object-contain p-2">
+                        <span id="logo-preview-emoji" class="hidden">🏫</span>
+                        <img id="logo-preview-img" src="LOGO.png" alt="Preview Logo" class="w-full h-full object-contain p-1">
                     </div>
-                    <p class="text-[11px] text-slate-500 text-center">Pilih file gambar (PNG / JPG / WebP) dari HP atau laptop Anda.</p>
+                    <p class="text-[11px] text-slate-500 text-center">Secara otomatis memakai file <b>LOGO.png</b> di GitHub. Anda juga bisa mengganti sementara di perangkat ini:</p>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Upload File Logo</label>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Upload File Logo (Opsional)</label>
                     <input type="file" id="logo-file-input" accept="image/*" onchange="handleLogoUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 dark:file:bg-emerald-900/40 dark:file:text-emerald-300 cursor-pointer border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-2.5">
                 </div>
 
                 <div class="flex items-center justify-between pt-2">
-                    <button type="button" onclick="resetLogoDefault()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30">Reset Bawaan</button>
+                    <button type="button" onclick="resetLogoDefault()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30">Reset ke LOGO.png</button>
                     <button type="button" onclick="closeLogoModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Selesai</button>
                 </div>
             </div>
@@ -525,6 +526,37 @@
             viewMode: window.innerWidth < 1024 ? 'cards' : 'table'
         };
 
+        // ---- Compact Records Helper (menghindari batas 50.000 karakter sel Google Sheets) ----
+        function isEntryEmpty(e) {
+            if (!e) return true;
+            const sumI = (e.intra || []).reduce((a, b) => a + b, 0);
+            const sumB = (e.bu || []).reduce((a, b) => a + b, 0);
+            return !e.pet && !e.pro && !e.gpa && !e.ket && sumI === 0 && sumB === 0 && (!e.transport || e.transport === 0) && !e.transportManual;
+        }
+
+        function compactAllPeriods() {
+            const allPeriods = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith(KEYS.RECORDS + '_')) {
+                    const rawObj = JSON.parse(localStorage.getItem(k) || '{}');
+                    const cleaned = {};
+                    Object.keys(rawObj).forEach(dateKey => {
+                        const dayObj = rawObj[dateKey];
+                        const cleanedDay = {};
+                        Object.keys(dayObj || {}).forEach(tId => {
+                            if (!isEntryEmpty(dayObj[tId])) {
+                                cleanedDay[tId] = dayObj[tId];
+                            }
+                        });
+                        if (Object.keys(cleanedDay).length > 0) cleaned[dateKey] = cleanedDay;
+                    });
+                    if (Object.keys(cleaned).length > 0) allPeriods[k] = cleaned;
+                }
+            }
+            return allPeriods;
+        }
+
         // ---- Google Sheets Sync Helpers ----
         function setSyncStatus(text, colorCls = 'text-emerald-100') {
             const el = document.getElementById('sync-status');
@@ -544,14 +576,7 @@
             if (!GOOGLE_SHEET_URL) return;
             setSyncStatus('↻ Mengirim...', 'text-amber-200');
             try {
-                // Collect all localStorage period records
-                const allPeriods = {};
-                for (let i = 0; i < localStorage.length; i++) {
-                    const k = localStorage.key(i);
-                    if (k && k.startsWith(KEYS.RECORDS + '_')) {
-                        allPeriods[k] = JSON.parse(localStorage.getItem(k) || '{}');
-                    }
-                }
+                const allPeriods = compactAllPeriods();
                 const payloadRecords = {
                     type: 'records',
                     key: 'all_data',
@@ -560,10 +585,10 @@
                 const payloadTeachers = {
                     type: 'teachers',
                     key: 'teachers_list',
-                    data: { teachers: state.teachers, logo: localStorage.getItem(KEYS.LOGO) || '' }
+                    data: { teachers: state.teachers }
                 };
 
-                await Promise.all([
+                const [resT, resR] = await Promise.all([
                     fetch(GOOGLE_SHEET_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -576,12 +601,19 @@
                     })
                 ]);
 
+                const jsonT = await resT.json();
+                const jsonR = await resR.json();
+
+                if (jsonT.status === 'error' || jsonR.status === 'error') {
+                    throw new Error(jsonT.message || jsonR.message || 'Ditolak oleh Google Sheets');
+                }
+
                 setSyncStatus('✓ Tersinkron', 'text-emerald-200');
                 if (showFeedback) showToast('Semua data tersimpan ke Google Sheets!');
             } catch (err) {
                 console.error(err);
                 setSyncStatus('✕ Gagal Sync', 'text-rose-200');
-                if (showFeedback) showToast('Gagal mengirim ke Google Sheets', 'error');
+                if (showFeedback) showToast('Gagal: ' + (err.message || 'Cek koneksi / ukuran data'), 'error');
             }
         }
 
@@ -605,10 +637,6 @@
                     } else if (jsonT.data.teachers) {
                         state.teachers = jsonT.data.teachers;
                         localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
-                        if (jsonT.data.logo) {
-                            localStorage.setItem(KEYS.LOGO, jsonT.data.logo);
-                            applyLogo(jsonT.data.logo);
-                        }
                         updated = true;
                     }
                 }
@@ -664,22 +692,14 @@
             const headerImg = document.getElementById('school-logo-img');
             const previewEmoji = document.getElementById('logo-preview-emoji');
             const previewImg = document.getElementById('logo-preview-img');
+            const src = dataUrl || 'LOGO.png';
 
-            if (dataUrl) {
-                headerImg.src = dataUrl;
-                headerImg.classList.remove('hidden');
-                headerEmoji.classList.add('hidden');
-                previewImg.src = dataUrl;
-                previewImg.classList.remove('hidden');
-                previewEmoji.classList.add('hidden');
-            } else {
-                headerImg.src = '';
-                headerImg.classList.add('hidden');
-                headerEmoji.classList.remove('hidden');
-                previewImg.src = '';
-                previewImg.classList.add('hidden');
-                previewEmoji.classList.remove('hidden');
-            }
+            headerImg.src = src;
+            headerImg.classList.remove('hidden');
+            headerEmoji.classList.add('hidden');
+            previewImg.src = src;
+            previewImg.classList.remove('hidden');
+            previewEmoji.classList.add('hidden');
         }
 
         function openLogoModal() {
@@ -706,8 +726,7 @@
                     const dataUrl = e.target.result;
                     localStorage.setItem(KEYS.LOGO, dataUrl);
                     applyLogo(dataUrl);
-                    showToast('Logo sekolah berhasil diganti!');
-                    scheduleAutoPush();
+                    showToast('Logo sekolah tersimpan di perangkat ini!');
                 } catch (err) {
                     showToast('Gagal menyimpan logo (memori penuh)', 'error');
                 }
@@ -719,8 +738,7 @@
         function resetLogoDefault() {
             localStorage.removeItem(KEYS.LOGO);
             applyLogo(null);
-            showToast('Logo dikembalikan ke bawaan', 'info');
-            scheduleAutoPush();
+            showToast('Logo dikembalikan ke LOGO.png', 'info');
         }
 
         function loadState() {
@@ -829,7 +847,7 @@
                 el.classList.remove('toast-enter');
                 el.classList.add('toast-exit');
                 setTimeout(() => el.remove(), 220);
-            }, 1800);
+            }, 2200);
         }
 
         function toggleTheme() {
