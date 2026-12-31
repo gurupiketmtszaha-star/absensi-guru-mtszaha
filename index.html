@@ -83,8 +83,21 @@
                     </div>
                 </div>
 
-                <!-- Right: Realtime Clock, Theme Toggle & Quick Export -->
-                <div class="flex items-center justify-between md:justify-end gap-2 sm:gap-3">
+                <!-- Right: Cloud Sync, Realtime Clock & Theme Toggle -->
+                <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-2.5">
+                    <!-- Cloud Sync Controls -->
+                    <div class="flex items-center gap-1.5 bg-white/15 backdrop-blur-sm p-1 rounded-xl border border-white/20">
+                        <span id="sync-status" class="px-2 text-[10px] font-bold text-emerald-100 whitespace-nowrap" title="Status Sinkronisasi Google Sheets">● Siap</span>
+                        <button onclick="syncPullFromSheets(true)" class="tap-btn px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold flex items-center gap-1 transition-colors" title="Ambil data terbaru dari Google Sheets">
+                            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Ambil</span>
+                        </button>
+                        <button onclick="syncPushToSheets(true)" class="tap-btn px-2.5 py-1.5 rounded-lg bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-bold flex items-center gap-1 shadow-sm transition-colors" title="Simpan & kirim semua data ke Google Sheets">
+                            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Simpan Cloud</span>
+                        </button>
+                    </div>
+
                     <div class="bg-white/15 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/20 text-right">
                         <div id="header-clock" class="text-sm font-bold font-mono leading-none">00:00:00 WIB</div>
                         <div id="header-today" class="text-[10px] text-emerald-100 mt-0.5">-</div>
@@ -447,8 +460,10 @@
 
     <script>
         // ==========================================
-        // 1. CONSTANTS & STATE
+        // 1. CONSTANTS, CLOUD SYNC & STATE
         // ==========================================
+        const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxQnk8ilnQ07IQT5yz3WSeFhGmEo2301DV6zQJl6vZ0a_wJjjYYNlBgRMAcc6BLJail/exec';
+
         const KEYS = {
             TEACHERS: 'mts_zaha_teachers_v1',
             RECORDS: 'mts_zaha_records_v1',
@@ -481,7 +496,6 @@
         }
 
         function buildCycleDates(year, month) {
-            // Cycle: 26 of previous month -> 25 of selected month
             const prevMonth = month === 1 ? 12 : month - 1;
             const prevYear = month === 1 ? year - 1 : year;
             const daysInPrevMonth = new Date(prevYear, prevMonth, 0).getDate();
@@ -501,15 +515,135 @@
         }
 
         let state = {
-            teachers: [],       // [{ id, nama }]
-            records: {},        // { [dateStr]: { [teacherId]: { pet, pro, gpa, ket, intra, bu, transport, transportManual } } }
-            meta: {},           // { [dateStr]: { putra, putri } }
+            teachers: [],
+            records: {},
+            meta: {},
             selectedYear: 2026,
             selectedMonth: 12,
             cycleDates: [],
             activeDate: '2026-12-01',
             viewMode: window.innerWidth < 1024 ? 'cards' : 'table'
         };
+
+        // ---- Google Sheets Sync Helpers ----
+        function setSyncStatus(text, colorCls = 'text-emerald-100') {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            el.textContent = text;
+            el.className = `px-2 text-[10px] font-bold whitespace-nowrap ${colorCls}`;
+        }
+
+        let autoSyncTimer = null;
+        function scheduleAutoPush() {
+            clearTimeout(autoSyncTimer);
+            setSyncStatus('● Menunggu...', 'text-amber-200');
+            autoSyncTimer = setTimeout(() => syncPushToSheets(false), 2500);
+        }
+
+        async function syncPushToSheets(showFeedback = true) {
+            if (!GOOGLE_SHEET_URL) return;
+            setSyncStatus('↻ Mengirim...', 'text-amber-200');
+            try {
+                // Collect all localStorage period records
+                const allPeriods = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith(KEYS.RECORDS + '_')) {
+                        allPeriods[k] = JSON.parse(localStorage.getItem(k) || '{}');
+                    }
+                }
+                const payloadRecords = {
+                    type: 'records',
+                    key: 'all_data',
+                    data: { allPeriods, meta: state.meta }
+                };
+                const payloadTeachers = {
+                    type: 'teachers',
+                    key: 'teachers_list',
+                    data: { teachers: state.teachers, logo: localStorage.getItem(KEYS.LOGO) || '' }
+                };
+
+                await Promise.all([
+                    fetch(GOOGLE_SHEET_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payloadTeachers)
+                    }),
+                    fetch(GOOGLE_SHEET_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payloadRecords)
+                    })
+                ]);
+
+                setSyncStatus('✓ Tersinkron', 'text-emerald-200');
+                if (showFeedback) showToast('Semua data tersimpan ke Google Sheets!');
+            } catch (err) {
+                console.error(err);
+                setSyncStatus('✕ Gagal Sync', 'text-rose-200');
+                if (showFeedback) showToast('Gagal mengirim ke Google Sheets', 'error');
+            }
+        }
+
+        async function syncPullFromSheets(showFeedback = true) {
+            if (!GOOGLE_SHEET_URL) return;
+            setSyncStatus('↻ Mengambil...', 'text-amber-200');
+            try {
+                const [resT, resR] = await Promise.all([
+                    fetch(`${GOOGLE_SHEET_URL}?type=teachers&t=${Date.now()}`),
+                    fetch(`${GOOGLE_SHEET_URL}?type=records&t=${Date.now()}`)
+                ]);
+                const jsonT = await resT.json();
+                const jsonR = await resR.json();
+
+                let updated = false;
+                if (jsonT && jsonT.status === 'ok' && jsonT.data) {
+                    if (Array.isArray(jsonT.data)) {
+                        state.teachers = jsonT.data;
+                        localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+                        updated = true;
+                    } else if (jsonT.data.teachers) {
+                        state.teachers = jsonT.data.teachers;
+                        localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+                        if (jsonT.data.logo) {
+                            localStorage.setItem(KEYS.LOGO, jsonT.data.logo);
+                            applyLogo(jsonT.data.logo);
+                        }
+                        updated = true;
+                    }
+                }
+
+                if (jsonR && jsonR.status === 'ok' && jsonR.data) {
+                    if (jsonR.data.allPeriods) {
+                        Object.keys(jsonR.data.allPeriods).forEach(k => {
+                            localStorage.setItem(k, JSON.stringify(jsonR.data.allPeriods[k]));
+                        });
+                    }
+                    if (jsonR.data.meta) {
+                        state.meta = jsonR.data.meta;
+                        localStorage.setItem(KEYS.META, JSON.stringify(state.meta));
+                    }
+                    loadPeriodRecords();
+                    updated = true;
+                }
+
+                if (updated) {
+                    renderCycleDates();
+                    renderHarian();
+                    renderRekap();
+                    renderGuruList();
+                    setSyncStatus('✓ Tersinkron', 'text-emerald-200');
+                    if (showFeedback) showToast('Data berhasil disinkronkan dari Google Sheets!');
+                } else {
+                    setSyncStatus('● Cloud Kosong', 'text-emerald-100');
+                    if (showFeedback) showToast('Google Sheets masih kosong. Klik "Simpan Cloud" dulu.', 'info');
+                }
+            } catch (err) {
+                console.error(err);
+                setSyncStatus('✕ Offline', 'text-rose-200');
+                if (showFeedback) showToast('Gagal mengambil data dari Google Sheets', 'error');
+            }
+        }
 
         function getRecordsStorageKey() {
             return `${KEYS.RECORDS}_${getPeriodKey(state.selectedYear, state.selectedMonth)}`;
@@ -573,6 +707,7 @@
                     localStorage.setItem(KEYS.LOGO, dataUrl);
                     applyLogo(dataUrl);
                     showToast('Logo sekolah berhasil diganti!');
+                    scheduleAutoPush();
                 } catch (err) {
                     showToast('Gagal menyimpan logo (memori penuh)', 'error');
                 }
@@ -585,6 +720,7 @@
             localStorage.removeItem(KEYS.LOGO);
             applyLogo(null);
             showToast('Logo dikembalikan ke bawaan', 'info');
+            scheduleAutoPush();
         }
 
         function loadState() {
@@ -611,6 +747,7 @@
         function persistRecords(toastMsg = 'Tersimpan otomatis') {
             localStorage.setItem(getRecordsStorageKey(), JSON.stringify(state.records));
             if (toastMsg) showToast(toastMsg, 'success');
+            scheduleAutoPush();
         }
 
         function getEmptyEntry() {
@@ -618,7 +755,7 @@
                 pet: 0,
                 pro: 0,
                 gpa: 0,
-                ket: '', // '', 'Hadir', 'S', 'I', 'A'
+                ket: '',
                 intra: Array(10).fill(0),
                 bu: Array(10).fill(0),
                 transport: 0,
@@ -636,7 +773,7 @@
         }
 
         function recalcTransport(entry) {
-            if (entry.transportManual) return; // Respect manual override
+            if (entry.transportManual) return;
             const sumIntra = entry.intra.reduce((a, b) => a + b, 0);
             const sumBu = entry.bu.reduce((a, b) => a + b, 0);
             const totalJam = sumIntra + sumBu;
@@ -812,6 +949,7 @@
             };
             localStorage.setItem(KEYS.META, JSON.stringify(state.meta));
             showToast('Nama guru piket tersimpan');
+            scheduleAutoPush();
         }
 
         // ==========================================
@@ -1099,6 +1237,7 @@
             closeGuruModal();
             renderGuruList();
             renderHarian();
+            scheduleAutoPush();
         }
 
         function deleteGuru(id) {
@@ -1107,6 +1246,7 @@
             renderGuruList();
             renderHarian();
             showToast('Guru dihapus', 'info');
+            scheduleAutoPush();
         }
 
         // ==========================================
@@ -1261,6 +1401,8 @@
             setViewMode(state.viewMode);
             switchTab('harian');
             lucide.createIcons();
+            // Auto pull latest data from Google Sheets on open
+            syncPullFromSheets(false);
         });
     </script>
 </body>
