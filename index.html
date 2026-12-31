@@ -140,9 +140,7 @@
                                 <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
                                 <option value="10">Oktober</option><option value="11">November</option><option value="12" selected>Desember</option>
                             </select>
-                            <select id="select-year" onchange="changePeriod()" class="bg-transparent text-xs font-bold text-emerald-800 dark:text-emerald-200 outline-none cursor-pointer">
-                                <option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option><option value="2028">2028</option>
-                            </select>
+                            <input type="number" id="select-year" value="2026" min="2000" onchange="changePeriod()" class="w-16 bg-transparent text-xs font-bold text-emerald-800 dark:text-emerald-200 outline-none text-center" title="Ketik atau pilih tahun berapa saja">
                         </div>
                         <span id="cycle-range-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
                             Siklus: 26 Nov – 25 Des 2026
@@ -655,7 +653,13 @@
 
         function changePeriod() {
             state.selectedMonth = parseInt(document.getElementById('select-month').value, 10);
-            state.selectedYear = parseInt(document.getElementById('select-year').value, 10);
+            const yearInput = document.getElementById('select-year');
+            let parsedYear = parseInt(yearInput.value, 10);
+            if (!parsedYear || parsedYear < 2000) {
+                parsedYear = 2026;
+                yearInput.value = parsedYear;
+            }
+            state.selectedYear = parsedYear;
             state.cycleDates = buildCycleDates(state.selectedYear, state.selectedMonth);
             state.activeDate = `${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}-01`;
             loadPeriodRecords();
