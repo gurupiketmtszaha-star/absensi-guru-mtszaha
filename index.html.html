@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catatan Piket & Absensi Guru Digital — MTs. Zainul Hasan Genggong</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- SheetJS (xlsx.js) CDN -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+
+        /* Sticky table columns on horizontal scroll */
+        .sticky-col-1 { position: sticky; left: 0; z-index: 10; }
+        .sticky-col-2 { position: sticky; left: 40px; z-index: 10; }
+
+        /* Toast animation */
+        .toast-enter { animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .toast-exit { animation: slideOut 0.2s ease-in forwards; }
+        @keyframes slideIn {
+            from { transform: translateY(100%) scale(0.95); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        @keyframes slideOut {
+            from { transform: translateY(0) scale(1); opacity: 1; }
+            to { transform: translateY(100%) scale(0.95); opacity: 0; }
+        }
+        /* Tap feedback for matrix buttons */
+        .tap-btn { transition: transform 0.08s ease, background-color 0.12s ease; }
+        .tap-btn:active { transform: scale(0.88); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-700 dark:from-emerald-900 dark:via-emerald-800 dark:to-teal-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <!-- Title & School -->
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-2xl shrink-0">
+                        🏫
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold tracking-wider text-emerald-100 uppercase">CATATAN PIKET GURU SEMESTER GANJIL</p>
+                        <h1 class="text-base sm:text-lg font-extrabold leading-tight">MTs. Zainul Hasan Genggong</h1>
+                        <p class="text-xs text-emerald-100 font-medium">TAHUN AJARAN 2026–2027</p>
+                    </div>
+                </div>
+
+                <!-- Right: Realtime Clock, Theme Toggle & Quick Export -->
+                <div class="flex items-center justify-between md:justify-end gap-2 sm:gap-3">
+                    <div class="bg-white/15 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/20 text-right">
+                        <div id="header-clock" class="text-sm font-bold font-mono leading-none">00:00:00 WIB</div>
+                        <div id="header-today" class="text-[10px] text-emerald-100 mt-0.5">-</div>
+                    </div>
+
+                    <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 transition-colors" title="Mode Terang / Gelap">
+                        <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-300"></i>
+                        <i data-lucide="moon" class="w-5 h-5 block dark:hidden text-white"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Navigation Tabs -->
+            <div class="flex items-center gap-1.5 mt-3 pt-2 border-t border-white/15 overflow-x-auto pb-0.5">
+                <button onclick="switchTab('harian')" data-tab="harian" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                    <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+                    <span>Absensi Harian (Klik)</span>
+                </button>
+                <button onclick="switchTab('rekap')" data-tab="rekap" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Rekap Bulanan (26–25)</span>
+                </button>
+                <button onclick="switchTab('guru')" data-tab="guru" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Data Guru</span>
+                </button>
+                <button onclick="switchTab('excel')" data-tab="excel" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>Import / Export Excel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+        <!-- ============================================== -->
+        <!-- TAB 1: ABSENSI HARIAN (ONE-CLICK MATRIX)       -->
+        <!-- ============================================== -->
+        <section id="section-harian" class="tab-section space-y-4">
+
+            <!-- Date Cycle Bar (Tgl 26 s/d 25) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Month & Year Selector -->
+                        <div class="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl px-2 py-1">
+                            <i data-lucide="calendar" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+                            <select id="select-month" onchange="changePeriod()" class="bg-transparent text-xs font-bold text-emerald-800 dark:text-emerald-200 outline-none cursor-pointer">
+                                <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                                <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                                <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                                <option value="10">Oktober</option><option value="11">November</option><option value="12" selected>Desember</option>
+                            </select>
+                            <select id="select-year" onchange="changePeriod()" class="bg-transparent text-xs font-bold text-emerald-800 dark:text-emerald-200 outline-none cursor-pointer">
+                                <option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option><option value="2028">2028</option>
+                            </select>
+                        </div>
+                        <span id="cycle-range-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
+                            Siklus: 26 Nov – 25 Des 2026
+                        </span>
+                        <span id="active-day-label" class="text-sm font-bold text-slate-800 dark:text-white">-</span>
+                        <span id="sunday-gpa-badge" class="hidden px-2 py-0.5 rounded-full bg-fuchsia-100 dark:bg-fuchsia-900/50 text-fuchsia-700 dark:text-fuchsia-300 border border-fuchsia-300 dark:border-fuchsia-700 text-[10px] font-bold">
+                            ★ Hari Minggu • GPA Aktif
+                        </span>
+                    </div>
+                    <!-- Guru Piket Putra & Putri Inputs -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="font-semibold text-blue-600 dark:text-blue-400 shrink-0">Piket Putra:</span>
+                            <input type="text" id="piket-putra-input" onchange="savePiketMeta()" placeholder="Nama Guru Piket Putra..." class="bg-transparent outline-none w-full text-slate-800 dark:text-white">
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="font-semibold text-pink-600 dark:text-pink-400 shrink-0">Piket Putri:</span>
+                            <input type="text" id="piket-putri-input" onchange="savePiketMeta()" placeholder="Nama Guru Piket Putri..." class="bg-transparent outline-none w-full text-slate-800 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scrollable Date Buttons 26..akhir, 1..25 -->
+                <div id="cycle-dates-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Live Daily Summary Stats -->
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Guru</div>
+                    <div id="stat-total-guru" class="text-xl font-extrabold text-slate-900 dark:text-white">30</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-emerald-200 dark:border-emerald-800/50">
+                    <div class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Guru Hadir</div>
+                    <div id="stat-guru-hadir" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-fuchsia-200 dark:border-fuchsia-800/50">
+                    <div class="text-[11px] font-medium text-fuchsia-600 dark:text-fuchsia-400">Hadir GPA</div>
+                    <div id="stat-gpa" class="text-xl font-extrabold text-fuchsia-600 dark:text-fuchsia-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-blue-200 dark:border-blue-800/50">
+                    <div class="text-[11px] font-medium text-blue-600 dark:text-blue-400">Jam Intra</div>
+                    <div id="stat-jam-intra" class="text-xl font-extrabold text-blue-600 dark:text-blue-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/50">
+                    <div class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Jam Back Up</div>
+                    <div id="stat-jam-bu" class="text-xl font-extrabold text-amber-600 dark:text-amber-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-teal-200 dark:border-teal-800/50">
+                    <div class="text-[11px] font-medium text-teal-600 dark:text-teal-400">Total Transport</div>
+                    <div id="stat-transport" class="text-xl font-extrabold text-teal-600 dark:text-teal-400">0</div>
+                </div>
+            </div>
+
+            <!-- Live Daily Summary Stats -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Guru</div>
+                    <div id="stat-total-guru" class="text-xl font-extrabold text-slate-900 dark:text-white">30</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-emerald-200 dark:border-emerald-800/50">
+                    <div class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Guru Hadir</div>
+                    <div id="stat-guru-hadir" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-blue-200 dark:border-blue-800/50">
+                    <div class="text-[11px] font-medium text-blue-600 dark:text-blue-400">Total Jam Intra</div>
+                    <div id="stat-jam-intra" class="text-xl font-extrabold text-blue-600 dark:text-blue-400">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-amber-200 dark:border-amber-800/50">
+                    <div class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Total Jam Back Up</div>
+                    <div id="stat-jam-bu" class="text-xl font-extrabold text-amber-600 dark:text-amber-400">0</div>
+                </div>
+                <div class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-rose-200 dark:border-rose-800/50">
+                    <div class="text-[11px] font-medium text-rose-600 dark:text-rose-400">S / I / A Hari Ini</div>
+                    <div id="stat-sia" class="text-xl font-extrabold text-rose-600 dark:text-rose-400">0 / 0 / 0</div>
+                </div>
+            </div>
+
+            <!-- Toolbar: Search & View Switcher -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="relative flex-1 max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="search-harian" oninput="renderHarian()" placeholder="Cari nama guru..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportHarianExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Export Harian</span>
+                    </button>
+                    <div class="bg-slate-200 dark:bg-slate-800 p-1 rounded-xl flex items-center gap-1">
+                        <button onclick="setViewMode('table')" id="btn-view-table" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all">Tabel</button>
+                        <button onclick="setViewMode('cards')" id="btn-view-cards" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all">Kartu HP</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400 px-1">
+                <span>💡 <b>Cara isi:</b> Cukup klik kotak jam!</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Intra (1)</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Back Up (1)</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-indigo-500 inline-block"></span> PET / PRO</span>
+                <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-fuchsia-500 inline-block"></span> GPA (Minggu)</span>
+                <span><b>Transport</b> otomatis (11/0) atau ketik manual (klik ↺ untuk kembali otomatis)</span>
+            </div>
+
+            <!-- DESKTOP MATRIX TABLE VIEW -->
+            <div id="harian-table-container" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+                                <th rowspan="2" class="sticky-col-1 bg-slate-100 dark:bg-slate-800 px-2 py-2 border-r border-slate-200 dark:border-slate-700 w-10 text-center">No</th>
+                                <th rowspan="2" class="sticky-col-2 bg-slate-100 dark:bg-slate-800 px-3 py-2 border-r border-slate-200 dark:border-slate-700 min-w-[210px] text-left">Nama Guru</th>
+                                <th colspan="3" class="px-2 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">Jam Nol / GPA</th>
+                                <th rowspan="2" class="px-2 py-2 border-r border-slate-200 dark:border-slate-700 w-20 text-center">Ket.<br>Hadir</th>
+                                <th colspan="11" class="px-2 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">Jam ke (Intra)</th>
+                                <th rowspan="2" class="px-2 py-2 border-r border-slate-200 dark:border-slate-700 w-12 text-center bg-emerald-50/60 dark:bg-emerald-950/30">Hadir</th>
+                                <th colspan="10" class="px-2 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">Jam ke (Back Up)</th>
+                                <th rowspan="2" class="px-2 py-2 border-r border-slate-200 dark:border-slate-700 w-12 text-center bg-amber-50/60 dark:bg-amber-950/30">Hadir<br>BU</th>
+                                <th rowspan="2" class="px-2 py-2 border-r border-slate-200 dark:border-slate-700 w-12 text-center font-bold">Jml</th>
+                                <th rowspan="2" class="px-2 py-2 w-24 text-center">Transport<br><span class="text-[9px] font-normal text-slate-400">Oto/Manual</span></th>
+                            </tr>
+                            <tr class="bg-slate-50 dark:bg-slate-800/70 text-[10px] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                                <th class="px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-10">PET</th>
+                                <th class="px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-10">PRO</th>
+                                <th id="th-gpa-col" class="px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-10 bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-700 dark:text-fuchsia-300 font-bold">GPA</th>
+                                <!-- Intra 1-10 + quick -->
+                                <th class="px-0.5 py-1 w-7">1</th><th class="px-0.5 py-1 w-7">2</th><th class="px-0.5 py-1 w-7">3</th><th class="px-0.5 py-1 w-7">4</th><th class="px-0.5 py-1 w-7">5</th>
+                                <th class="px-0.5 py-1 w-7">6</th><th class="px-0.5 py-1 w-7">7</th><th class="px-0.5 py-1 w-7">8</th><th class="px-0.5 py-1 w-7">9</th><th class="px-0.5 py-1 w-7">10</th>
+                                <th class="px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-14">Aksi</th>
+                                <!-- Back Up 1-10 -->
+                                <th class="px-0.5 py-1 w-7">1</th><th class="px-0.5 py-1 w-7">2</th><th class="px-0.5 py-1 w-7">3</th><th class="px-0.5 py-1 w-7">4</th><th class="px-0.5 py-1 w-7">5</th>
+                                <th class="px-0.5 py-1 w-7">6</th><th class="px-0.5 py-1 w-7">7</th><th class="px-0.5 py-1 w-7">8</th><th class="px-0.5 py-1 w-7">9</th><th class="px-0.5 py-1 w-7 border-r border-slate-200 dark:border-slate-700">10</th>
+                            </tr>
+                        </thead>
+                        <tbody id="harian-table-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MOBILE CARD VIEW -->
+            <div id="harian-cards-container" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 2: REKAP BULANAN (REKAP DESEMBER 2026)     -->
+        <!-- ============================================== -->
+        <section id="section-rekap" class="tab-section hidden space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Rekap Absen Asatidz (Siklus Tgl 26–25)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Otomatis dihitung dari seluruh klik absensi harian yang tersimpan.</p>
+                </div>
+                <button onclick="exportRekapExcel()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span>Export Rekap Bulanan (.xlsx)</span>
+                </button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+                            <tr>
+                                <th class="px-3 py-3 text-center w-10">No</th>
+                                <th class="px-4 py-3 text-left min-w-[220px]">Nama Guru</th>
+                                <th class="px-3 py-3 text-center bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Jam Intra</th>
+                                <th class="px-3 py-3 text-center bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">Jam BU</th>
+                                <th class="px-3 py-3 text-center font-bold">Total Jam</th>
+                                <th class="px-3 py-3 text-center bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">Petasan (PET)</th>
+                                <th class="px-3 py-3 text-center bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">Profatan (PRO)</th>
+                                <th class="px-3 py-3 text-center bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-700 dark:text-fuchsia-300">GPA (Minggu)</th>
+                                <th class="px-3 py-3 text-center">Transport</th>
+                                <th class="px-3 py-3 text-center text-purple-600 dark:text-purple-400">S</th>
+                                <th class="px-3 py-3 text-center text-blue-600 dark:text-blue-400">I</th>
+                                <th class="px-3 py-3 text-center text-rose-600 dark:text-rose-400">A</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekap-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 3: MANAJEMEN DATA GURU                     -->
+        <!-- ============================================== -->
+        <section id="section-guru" class="tab-section hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Daftar Guru / Asatidz</h2>
+                        <p id="guru-count-label" class="text-xs text-slate-500">30 Guru terdaftar</p>
+                    </div>
+                    <button onclick="openGuruModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Tambah Guru</span>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-4 py-3 text-left w-12">No</th>
+                                <th class="px-4 py-3 text-left">Nama Lengkap & Gelar</th>
+                                <th class="px-4 py-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="guru-list-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 4: IMPORT / EXPORT EXCEL                   -->
+        <!-- ============================================== -->
+        <section id="section-excel" class="tab-section hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Import Card -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 dark:text-white">Import Data dari Excel</h3>
+                            <p class="text-xs text-slate-500">Unggah file .xlsx / .xls / .csv sesuai template</p>
+                        </div>
+                    </div>
+                    <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleImportExcel(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 dark:file:bg-emerald-900/40 dark:file:text-emerald-300 cursor-pointer border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-3">
+                    <button onclick="downloadTemplateExcel()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download Template Excel</span>
+                    </button>
+                </div>
+
+                <!-- Export Card -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 dark:text-white">Export Laporan Excel (.xlsx)</h3>
+                            <p class="text-xs text-slate-500">Unduh absensi harian atau rekap bulanan (siklus 26–25)</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button onclick="exportHarianExcel()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors">
+                            <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                            <span>Export Harian</span>
+                        </button>
+                        <button onclick="exportRekapExcel()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition-colors">
+                            <i data-lucide="file-down" class="w-4 h-4"></i>
+                            <span>Export Rekap Bulanan</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Tambah / Edit Guru -->
+    <div id="guru-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="guru-modal-title" class="font-bold text-slate-900 dark:text-white">Tambah Guru Baru</h3>
+                <button onclick="closeGuruModal()" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveGuru(event)" class="p-5 space-y-4">
+                <input type="hidden" id="guru-edit-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nama Lengkap & Gelar</label>
+                    <input type="text" id="guru-nama-input" required placeholder="Contoh: Ahmad Fauzi, S.Pd." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeGuruModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CONSTANTS & STATE
+        // ==========================================
+        const KEYS = {
+            TEACHERS: 'mts_zaha_teachers_v1',
+            RECORDS: 'mts_zaha_records_v1',
+            META: 'mts_zaha_meta_v1',
+            THEME: 'mts_zaha_theme_v1'
+        };
+
+        const DEFAULT_TEACHERS = [
+            'Nyai Hj. Idlom Umi Athiyah', 'A. Wafi Haris, S.H., M.Pd.I', 'H. Totok Sugiharto, S.Pd',
+            'Agus Setiawan, S.S.', 'Muhammad Afifuddin, S.Pd', 'Moh. Mutawally Asyarowi, S.T',
+            'H. Mohammad Ishak, M.Pd.I', 'Machfud Abd. Salam, SH', 'Drs. H. Mislahuddin',
+            'Syamsuddin Zarkasi', 'Sucipto, S.H', 'H. Ali Wapa, S.Pd',
+            'Ali Wafa Baiquni, S.H.I', 'Muhammad Akbar, S.Ag., M.Pd.', 'Junaidi, S.H',
+            'Pahriadi Hamsin, S.Ag', 'Sholehuddin, SH., M.Pd.', 'Rohmat, S.Ag., SH., M.Pd.',
+            'Muh. Hodri, S.Pd.I., M.Pd', 'Teguh Firmansyah, S.Pd., M.Pd', 'A. Junaidi, S.Pd.I',
+            'Alfin Fikri HM, S.Pd.I., M.Pd', 'Sandi, S.Pd.I., M.Pd.', 'Hazbullah Rohman, S.Pd.',
+            'Rudi Hermanto, S.Pd.', 'Mohammad Umar, S.Pd.', 'Muhammad Restu Singgih, S.Pd.',
+            'Ahmad Muchlis, S.Pd., M.Pd.', 'Muh. Surur Fadali, S.Pd.I', 'Sholeh Nura Aditama, S.Si'
+        ];
+
+        const MONTH_NAMES = [
+            '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+        const MONTH_SHORT = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        function getPeriodKey(year, month) {
+            return `${year}-${String(month).padStart(2, '0')}`;
+        }
+
+        function buildCycleDates(year, month) {
+            // Cycle: 26 of previous month -> 25 of selected month
+            const prevMonth = month === 1 ? 12 : month - 1;
+            const prevYear = month === 1 ? year - 1 : year;
+            const daysInPrevMonth = new Date(prevYear, prevMonth, 0).getDate();
+            const dates = [];
+            for (let d = 26; d <= daysInPrevMonth; d++) {
+                dates.push(`${prevYear}-${String(prevMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+            }
+            for (let d = 1; d <= 25; d++) {
+                dates.push(`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+            }
+            return dates;
+        }
+
+        function isSunday(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            return new Date(y, m - 1, d).getDay() === 0;
+        }
+
+        let state = {
+            teachers: [],       // [{ id, nama }]
+            records: {},        // { [dateStr]: { [teacherId]: { pet, pro, gpa, ket, intra, bu, transport, transportManual } } }
+            meta: {},           // { [dateStr]: { putra, putri } }
+            selectedYear: 2026,
+            selectedMonth: 12,
+            cycleDates: [],
+            activeDate: '2026-12-01',
+            viewMode: window.innerWidth < 1024 ? 'cards' : 'table'
+        };
+
+        function getRecordsStorageKey() {
+            return `${KEYS.RECORDS}_${getPeriodKey(state.selectedYear, state.selectedMonth)}`;
+        }
+
+        function loadPeriodRecords() {
+            const r = localStorage.getItem(getRecordsStorageKey());
+            if (r) {
+                state.records = JSON.parse(r);
+            } else {
+                // Backward compatibility fallback for 2026-12 legacy key
+                const legacy = (state.selectedYear === 2026 && state.selectedMonth === 12) ? localStorage.getItem(KEYS.RECORDS) : null;
+                state.records = legacy ? JSON.parse(legacy) : {};
+            }
+        }
+
+        function loadState() {
+            if (localStorage.getItem(KEYS.THEME) === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+            const t = localStorage.getItem(KEYS.TEACHERS);
+            if (t) {
+                state.teachers = JSON.parse(t);
+            } else {
+                state.teachers = DEFAULT_TEACHERS.map((nama, i) => ({ id: 'g_' + (i + 1), nama }));
+                localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+            }
+            state.cycleDates = buildCycleDates(state.selectedYear, state.selectedMonth);
+            state.activeDate = state.cycleDates.includes(`${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}-01`)
+                ? `${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}-01`
+                : state.cycleDates[0];
+            loadPeriodRecords();
+            const m = localStorage.getItem(KEYS.META);
+            if (m) state.meta = JSON.parse(m);
+        }
+
+        function persistRecords(toastMsg = 'Tersimpan otomatis') {
+            localStorage.setItem(getRecordsStorageKey(), JSON.stringify(state.records));
+            if (toastMsg) showToast(toastMsg, 'success');
+        }
+
+        function getEmptyEntry() {
+            return {
+                pet: 0,
+                pro: 0,
+                gpa: 0,
+                ket: '', // '', 'Hadir', 'S', 'I', 'A'
+                intra: Array(10).fill(0),
+                bu: Array(10).fill(0),
+                transport: 0,
+                transportManual: false
+            };
+        }
+
+        function getEntry(dateStr, teacherId) {
+            if (!state.records[dateStr]) state.records[dateStr] = {};
+            if (!state.records[dateStr][teacherId]) state.records[dateStr][teacherId] = getEmptyEntry();
+            const e = state.records[dateStr][teacherId];
+            if (e.gpa === undefined) e.gpa = 0;
+            if (e.transportManual === undefined) e.transportManual = false;
+            return e;
+        }
+
+        function recalcTransport(entry) {
+            if (entry.transportManual) return; // Respect manual override
+            const sumIntra = entry.intra.reduce((a, b) => a + b, 0);
+            const sumBu = entry.bu.reduce((a, b) => a + b, 0);
+            const hasActivity = entry.pet === 1 || entry.pro === 1 || entry.gpa === 1 || sumIntra > 0 || sumBu > 0 || entry.ket === 'Hadir';
+            if (hasActivity && entry.ket !== 'S' && entry.ket !== 'I' && entry.ket !== 'A') {
+                entry.transport = 11;
+                if (!entry.ket) entry.ket = 'Hadir';
+            } else if (!hasActivity || ['S', 'I', 'A'].includes(entry.ket)) {
+                entry.transport = 0;
+            }
+        }
+
+        function changePeriod() {
+            state.selectedMonth = parseInt(document.getElementById('select-month').value, 10);
+            state.selectedYear = parseInt(document.getElementById('select-year').value, 10);
+            state.cycleDates = buildCycleDates(state.selectedYear, state.selectedMonth);
+            state.activeDate = `${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}-01`;
+            loadPeriodRecords();
+            renderCycleDates();
+            renderHarian();
+            renderRekap();
+            showToast(`Periode ${MONTH_NAMES[state.selectedMonth]} ${state.selectedYear} dibuka`, 'info');
+        }
+
+        // ==========================================
+        // 2. UI HELPERS
+        // ==========================================
+        let toastTimer = null;
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-emerald-600';
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto toast-enter ${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2`;
+            el.textContent = msg;
+            container.innerHTML = ''; // Keep toast lightweight (single latest)
+            container.appendChild(el);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('toast-enter');
+                el.classList.add('toast-exit');
+                setTimeout(() => el.remove(), 220);
+            }, 1800);
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(KEYS.THEME, isDark ? 'dark' : 'light');
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const tStr = now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
+            const dStr = now.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+            document.getElementById('header-clock').textContent = `${tStr} WIB`;
+            document.getElementById('header-today').textContent = dStr;
+        }
+
+        function formatIndoDay(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            return dateObj.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`section-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 bg-white text-emerald-700 shadow-sm transition-all';
+                } else {
+                    btn.className = 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 text-emerald-100 hover:bg-white/15 transition-all';
+                }
+            });
+
+            if (tabName === 'harian') renderHarian();
+            if (tabName === 'rekap') renderRekap();
+            if (tabName === 'guru') renderGuruList();
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            const btnTable = document.getElementById('btn-view-table');
+            const btnCards = document.getElementById('btn-view-cards');
+            const activeCls = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm';
+            const inactiveCls = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400';
+
+            btnTable.className = mode === 'table' ? activeCls : inactiveCls;
+            btnCards.className = mode === 'cards' ? activeCls : inactiveCls;
+
+            document.getElementById('harian-table-container').classList.toggle('hidden', mode !== 'table');
+            document.getElementById('harian-cards-container').classList.toggle('hidden', mode !== 'cards');
+            renderHarian();
+        }
+
+        // ==========================================
+        // 3. CYCLE DATE BAR & PIKET META
+        // ==========================================
+        function renderCycleDates() {
+            const prevMonth = state.selectedMonth === 1 ? 12 : state.selectedMonth - 1;
+            const prevYear = state.selectedMonth === 1 ? state.selectedYear - 1 : state.selectedYear;
+            document.getElementById('cycle-range-badge').textContent =
+                `Siklus: 26 ${MONTH_SHORT[prevMonth]} ${prevYear} – 25 ${MONTH_SHORT[state.selectedMonth]} ${state.selectedYear}`;
+
+            const bar = document.getElementById('cycle-dates-bar');
+            bar.innerHTML = state.cycleDates.map(d => {
+                const dayNum = parseInt(d.slice(8, 10), 10);
+                const sun = isSunday(d);
+                const isActive = d === state.activeDate;
+                let cls;
+                if (isActive) {
+                    cls = sun
+                        ? 'bg-fuchsia-600 text-white border-fuchsia-600 shadow-sm font-bold'
+                        : 'bg-emerald-600 text-white border-emerald-600 shadow-sm font-bold';
+                } else {
+                    cls = sun
+                        ? 'bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-300 dark:border-fuchsia-800 hover:border-fuchsia-500'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400';
+                }
+                return `<button onclick="selectDate('${d}')" class="tap-btn shrink-0 px-3 py-1.5 rounded-xl border text-xs transition-all ${cls}" title="${formatIndoDay(d)}">Tgl ${dayNum}${sun ? ' ★' : ''}</button>`;
+            }).join('');
+
+            const activeIsSun = isSunday(state.activeDate);
+            document.getElementById('active-day-label').textContent = formatIndoDay(state.activeDate);
+            document.getElementById('sunday-gpa-badge').classList.toggle('hidden', !activeIsSun);
+            const thGpa = document.getElementById('th-gpa-col');
+            if (thGpa) {
+                thGpa.className = activeIsSun
+                    ? 'px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-10 bg-fuchsia-200 dark:bg-fuchsia-900/70 text-fuchsia-800 dark:text-fuchsia-200 font-extrabold'
+                    : 'px-1 py-1 border-r border-slate-200 dark:border-slate-700 w-10 bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-700 dark:text-fuchsia-300 font-bold';
+            }
+
+            const m = state.meta[state.activeDate] || { putra: '', putri: '' };
+            document.getElementById('piket-putra-input').value = m.putra || '';
+            document.getElementById('piket-putri-input').value = m.putri || '';
+        }
+        function setManualTransport(teacherId, valStr) {
+            const entry = getEntry(state.activeDate, teacherId);
+            const num = Math.max(0, parseInt(valStr, 10) || 0);
+            entry.transport = num;
+            entry.transportManual = true;
+            persistRecords(`Transport manual: ${num}`);
+            renderHarian();
+        }
+
+        function resetTransportAuto(teacherId) {
+            const entry = getEntry(state.activeDate, teacherId);
+            entry.transportManual = false;
+            recalcTransport(entry);
+            persistRecords('Transport kembali otomatis');
+            renderHarian();
+        }
+
+        function savePiketMeta() {
+            state.meta[state.activeDate] = {
+                putra: document.getElementById('piket-putra-input').value.trim(),
+                putri: document.getElementById('piket-putri-input').value.trim()
+            };
+            localStorage.setItem(KEYS.META, JSON.stringify(state.meta));
+            showToast('Nama guru piket tersimpan');
+        }
+
+        // ==========================================
+        // 4. ONE-CLICK TOGGLE ACTIONS
+        // ==========================================
+        function togglePetPro(teacherId, field) {
+            const entry = getEntry(state.activeDate, teacherId);
+            entry[field] = entry[field] === 1 ? 0 : 1;
+            recalcTransport(entry);
+            persistRecords();
+            renderHarian();
+        }
+
+        function toggleHour(teacherId, type, idx) {
+            const entry = getEntry(state.activeDate, teacherId);
+            entry[type][idx] = entry[type][idx] === 1 ? 0 : 1;
+            recalcTransport(entry);
+            persistRecords();
+            renderHarian();
+        }
+
+        function setAllIntra(teacherId, val) {
+            const entry = getEntry(state.activeDate, teacherId);
+            entry.intra = Array(10).fill(val);
+            if (val === 0) entry.bu = Array(10).fill(0);
+            recalcTransport(entry);
+            persistRecords(val === 1 ? 'Semua jam Intra diisi' : 'Jam baris dibersihkan');
+            renderHarian();
+        }
+
+        function cycleKet(teacherId) {
+            const order = ['', 'Hadir', 'S', 'I', 'A'];
+            const entry = getEntry(state.activeDate, teacherId);
+            const nextIdx = (order.indexOf(entry.ket) + 1) % order.length;
+            entry.ket = order[nextIdx];
+            if (['S', 'I', 'A'].includes(entry.ket)) {
+                entry.transport = 0;
+            } else {
+                recalcTransport(entry);
+            }
+            persistRecords();
+            renderHarian();
+        }
+
+        function toggleTransport(teacherId) {
+            const entry = getEntry(state.activeDate, teacherId);
+            entry.transport = entry.transport > 0 ? 0 : 11;
+            persistRecords();
+            renderHarian();
+        }
+
+        function ketBadgeClass(ket) {
+            if (ket === 'Hadir') return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-300';
+            if (ket === 'S') return 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-purple-300';
+            if (ket === 'I') return 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-300';
+            if (ket === 'A') return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 border-rose-300';
+            return 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 border-slate-200 dark:border-slate-700';
+        }
+
+        // ==========================================
+        // 5. RENDER HARIAN (TABLE & CARDS)
+        // ==========================================
+        function updateDailyStats() {
+            const dayObj = state.records[state.activeDate] || {};
+            let hadirGuru = 0, totalGpa = 0, totalIntra = 0, totalBu = 0, totalTransport = 0;
+
+            state.teachers.forEach(t => {
+                const e = dayObj[t.id];
+                if (!e) return;
+                const hI = e.intra.reduce((x, y) => x + y, 0);
+                const hB = e.bu.reduce((x, y) => x + y, 0);
+                totalIntra += hI;
+                totalBu += hB;
+                if (e.gpa === 1) totalGpa++;
+                totalTransport += Number(e.transport) || 0;
+                if (e.ket === 'Hadir' || hI > 0 || hB > 0 || e.pet || e.pro || e.gpa) hadirGuru++;
+            });
+
+            document.getElementById('stat-total-guru').textContent = state.teachers.length;
+            document.getElementById('stat-guru-hadir').textContent = hadirGuru;
+            document.getElementById('stat-gpa').textContent = totalGpa;
+            document.getElementById('stat-jam-intra').textContent = totalIntra;
+            document.getElementById('stat-jam-bu').textContent = totalBu;
+            document.getElementById('stat-transport').textContent = totalTransport;
+        }
+
+        function renderHarian() {
+            updateDailyStats();
+            const q = (document.getElementById('search-harian').value || '').toLowerCase();
+            const filtered = state.teachers.filter(t => t.nama.toLowerCase().includes(q));
+            const sun = isSunday(state.activeDate);
+
+            if (state.viewMode === 'table') {
+                const tbody = document.getElementById('harian-table-tbody');
+                tbody.innerHTML = filtered.map((t, idx) => {
+                    const e = getEntry(state.activeDate, t.id);
+                    const sumIntra = e.intra.reduce((a, b) => a + b, 0);
+                    const sumBu = e.bu.reduce((a, b) => a + b, 0);
+                    const total = sumIntra + sumBu;
+
+                    const intraBtns = e.intra.map((v, i) => `
+                        <td class="p-0.5 text-center">
+                            <button onclick="toggleHour('${t.id}','intra',${i})" class="tap-btn w-6 h-7 rounded-md text-[10px] font-bold border ${v ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-300 dark:text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}">${v ? '1' : '0'}</button>
+                        </td>
+                    `).join('');
+
+                    const buBtns = e.bu.map((v, i) => `
+                        <td class="p-0.5 text-center ${i === 9 ? 'border-r border-slate-200 dark:border-slate-700' : ''}">
+                            <button onclick="toggleHour('${t.id}','bu',${i})" class="tap-btn w-6 h-7 rounded-md text-[10px] font-bold border ${v ? 'bg-amber-500 text-white border-amber-600' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-300 dark:text-slate-600 border-slate-200 dark:border-slate-700 hover:border-amber-400'}">${v ? '1' : '0'}</button>
+                        </td>
+                    `).join('');
+
+                    return `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="sticky-col-1 bg-white dark:bg-slate-900 px-2 py-1.5 border-r border-slate-200 dark:border-slate-700 text-center text-slate-500">${idx + 1}</td>
+                            <td class="sticky-col-2 bg-white dark:bg-slate-900 px-3 py-1.5 border-r border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white whitespace-nowrap">${t.nama}</td>
+                            <td class="p-0.5 text-center border-r border-slate-100 dark:border-slate-800">
+                                <button onclick="togglePetPro('${t.id}','pet')" class="tap-btn w-8 h-7 rounded-md text-[10px] font-bold border ${e.pet ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}">${e.pet ? '✓' : '—'}</button>
+                            </td>
+                            <td class="p-0.5 text-center border-r border-slate-100 dark:border-slate-800">
+                                <button onclick="togglePetPro('${t.id}','pro')" class="tap-btn w-8 h-7 rounded-md text-[10px] font-bold border ${e.pro ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}">${e.pro ? '✓' : '—'}</button>
+                            </td>
+                            <td class="p-0.5 text-center border-r border-slate-200 dark:border-slate-700 ${sun ? 'bg-fuchsia-50/60 dark:bg-fuchsia-950/20' : ''}">
+                                <button onclick="togglePetPro('${t.id}','gpa')" class="tap-btn w-8 h-7 rounded-md text-[10px] font-bold border ${e.gpa ? 'bg-fuchsia-600 text-white border-fuchsia-700' : sun ? 'bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-400 border-fuchsia-300 dark:border-fuchsia-800' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}" title="Jam GPA (Hari Minggu)">${e.gpa ? '✓' : '—'}</button>
+                            </td>
+                            <td class="p-1 text-center border-r border-slate-200 dark:border-slate-700">
+                                <button onclick="cycleKet('${t.id}')" class="tap-btn w-16 h-7 rounded-md text-[10px] font-bold border ${ketBadgeClass(e.ket)}">${e.ket || '—'}</button>
+                            </td>
+                            ${intraBtns}
+                            <td class="p-1 text-center border-r border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                <button onclick="setAllIntra('${t.id}',1)" class="tap-btn px-1.5 py-1 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold" title="Isi semua">All</button>
+                                <button onclick="setAllIntra('${t.id}',0)" class="tap-btn px-1 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 text-[9px] font-bold" title="Hapus semua">×0</button>
+                            </td>
+                            <td class="px-2 text-center font-bold text-emerald-600 dark:text-emerald-400 border-r border-slate-200 dark:border-slate-700 bg-emerald-50/30 dark:bg-emerald-950/20">${sumIntra}</td>
+                            ${buBtns}
+                            <td class="px-2 text-center font-bold text-amber-600 dark:text-amber-400 border-r border-slate-200 dark:border-slate-700 bg-amber-50/30 dark:bg-amber-950/20">${sumBu}</td>
+                            <td class="px-2 text-center font-extrabold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-700">${total}</td>
+                            <td class="p-1 text-center whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    <input type="number" min="0" value="${e.transport}" onchange="setManualTransport('${t.id}', this.value)" class="w-12 h-7 text-center rounded-md text-[11px] font-bold border outline-none ${e.transportManual ? 'bg-amber-50 text-amber-700 border-amber-400 dark:bg-amber-950/40 dark:text-amber-300' : e.transport > 0 ? 'bg-teal-50 text-teal-700 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300' : 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-800 dark:border-slate-700'}" title="${e.transportManual ? 'Diubah Manual' : 'Otomatis'}">
+                                    ${e.transportManual ? `<button onclick="resetTransportAuto('${t.id}')" class="tap-btn text-[11px] font-bold text-amber-600 hover:text-amber-800" title="Reset ke Otomatis">↺</button>` : ''}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                const container = document.getElementById('harian-cards-container');
+                container.innerHTML = filtered.map((t, idx) => {
+                    const e = getEntry(state.activeDate, t.id);
+                    const sumIntra = e.intra.reduce((a, b) => a + b, 0);
+                    const sumBu = e.bu.reduce((a, b) => a + b, 0);
+
+                    return `
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-bold text-slate-400">#${idx + 1}</span>
+                                    <h4 class="font-bold text-sm text-slate-900 dark:text-white leading-tight">${t.nama}</h4>
+                                </div>
+                                <button onclick="cycleKet('${t.id}')" class="tap-btn px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 ${ketBadgeClass(e.ket)}">${e.ket || 'Pilih Ket.'}</button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button onclick="togglePetPro('${t.id}','pet')" class="tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border ${e.pet ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'}">PET ${e.pet ? '✓' : ''}</button>
+                                <button onclick="togglePetPro('${t.id}','pro')" class="tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border ${e.pro ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'}">PRO ${e.pro ? '✓' : ''}</button>
+                                <button onclick="togglePetPro('${t.id}','gpa')" class="tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border ${e.gpa ? 'bg-fuchsia-600 text-white border-fuchsia-700' : sun ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300 dark:bg-fuchsia-950/40 dark:text-fuchsia-300' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'}">GPA ${e.gpa ? '✓' : (sun ? '★' : '')}</button>
+                                <div class="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border ${e.transportManual ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'} rounded-lg px-2 py-0.5 text-[11px] font-bold">
+                                    <span class="text-slate-500">Trp:</span>
+                                    <input type="number" min="0" value="${e.transport}" onchange="setManualTransport('${t.id}', this.value)" class="w-10 bg-transparent text-center outline-none">
+                                    ${e.transportManual ? `<button onclick="resetTransportAuto('${t.id}')" class="text-amber-600" title="Reset Otomatis">↺</button>` : ''}
+                                </div>
+                                <div class="ml-auto flex gap-1">
+                                    <button onclick="setAllIntra('${t.id}',1)" class="tap-btn px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">All Intra</button>
+                                    <button onclick="setAllIntra('${t.id}',0)" class="tap-btn px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-[10px] font-bold">Clear</button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mb-1">Jam Intra (1–10) • Hadir: ${sumIntra}</div>
+                                <div class="grid grid-cols-10 gap-1">
+                                    ${e.intra.map((v, i) => `
+                                        <button onclick="toggleHour('${t.id}','intra',${i})" class="tap-btn h-8 rounded-lg text-[11px] font-bold border ${v ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}">${i + 1}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mb-1">Jam Back Up (1–10) • Hadir BU: ${sumBu}</div>
+                                <div class="grid grid-cols-10 gap-1">
+                                    ${e.bu.map((v, i) => `
+                                        <button onclick="toggleHour('${t.id}','bu',${i})" class="tap-btn h-8 rounded-lg text-[11px] font-bold border ${v ? 'bg-amber-500 text-white border-amber-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'}">${i + 1}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ==========================================
+        // 6. REKAP BULANAN (SIKLUS 26-25)
+        // ==========================================
+        function calculateMonthlyRekap() {
+            return state.teachers.map((t, idx) => {
+                let sumIntra = 0, sumBu = 0, pet = 0, pro = 0, gpa = 0, transport = 0, s = 0, i = 0, a = 0;
+                state.cycleDates.forEach(d => {
+                    const e = state.records[d]?.[t.id];
+                    if (!e) return;
+                    sumIntra += e.intra.reduce((x, y) => x + y, 0);
+                    sumBu += e.bu.reduce((x, y) => x + y, 0);
+                    pet += e.pet ? 1 : 0;
+                    pro += e.pro ? 1 : 0;
+                    gpa += e.gpa ? 1 : 0;
+                    transport += Number(e.transport) || 0;
+                    if (e.ket === 'S') s++;
+                    if (e.ket === 'I') i++;
+                    if (e.ket === 'A') a++;
+                });
+                return { no: idx + 1, id: t.id, nama: t.nama, sumIntra, sumBu, totalJam: sumIntra + sumBu, pet, pro, gpa, transport, s, i, a };
+            });
+        }
+
+        function renderRekap() {
+            const rows = calculateMonthlyRekap();
+            document.getElementById('rekap-tbody').innerHTML = rows.map(r => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-3 py-2.5 text-center text-slate-500">${r.no}</td>
+                    <td class="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">${r.nama}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-emerald-600 dark:text-emerald-400">${r.sumIntra}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-amber-600 dark:text-amber-400">${r.sumBu}</td>
+                    <td class="px-3 py-2.5 text-center font-extrabold text-slate-900 dark:text-white">${r.totalJam}</td>
+                    <td class="px-3 py-2.5 text-center text-indigo-600 dark:text-indigo-400 font-semibold">${r.pet}</td>
+                    <td class="px-3 py-2.5 text-center text-indigo-600 dark:text-indigo-400 font-semibold">${r.pro}</td>
+                    <td class="px-3 py-2.5 text-center text-fuchsia-600 dark:text-fuchsia-400 font-bold">${r.gpa}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-teal-600 dark:text-teal-400">${r.transport}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-purple-600 dark:text-purple-400">${r.s}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-blue-600 dark:text-blue-400">${r.i}</td>
+                    <td class="px-3 py-2.5 text-center font-semibold text-rose-600 dark:text-rose-400">${r.a}</td>
+                </tr>
+            `).join('');
+        }
+
+        // ==========================================
+        // 7. CRUD DATA GURU
+        // ==========================================
+        function renderGuruList() {
+            document.getElementById('guru-count-label').textContent = `${state.teachers.length} Guru terdaftar`;
+            document.getElementById('guru-list-tbody').innerHTML = state.teachers.map((t, idx) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 text-slate-500">${idx + 1}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">${t.nama}</td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="openGuruModal('${t.id}')" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg mr-1"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                        <button onclick="deleteGuru('${t.id}')" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openGuruModal(id = null) {
+            document.getElementById('guru-modal').classList.remove('hidden');
+            if (id) {
+                const t = state.teachers.find(x => x.id === id);
+                document.getElementById('guru-modal-title').textContent = 'Edit Nama Guru';
+                document.getElementById('guru-edit-id').value = t.id;
+                document.getElementById('guru-nama-input').value = t.nama;
+            } else {
+                document.getElementById('guru-modal-title').textContent = 'Tambah Guru Baru';
+                document.getElementById('guru-edit-id').value = '';
+                document.getElementById('guru-nama-input').value = '';
+            }
+        }
+
+        function closeGuruModal() { document.getElementById('guru-modal').classList.add('hidden'); }
+
+        function saveGuru(e) {
+            e.preventDefault();
+            const editId = document.getElementById('guru-edit-id').value;
+            const nama = document.getElementById('guru-nama-input').value.trim();
+            if (editId) {
+                const t = state.teachers.find(x => x.id === editId);
+                if (t) t.nama = nama;
+                showToast('Nama guru diperbarui');
+            } else {
+                state.teachers.push({ id: 'g_' + Date.now(), nama });
+                showToast('Guru baru ditambahkan');
+            }
+            localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+            closeGuruModal();
+            renderGuruList();
+            renderHarian();
+        }
+
+        function deleteGuru(id) {
+            state.teachers = state.teachers.filter(t => t.id !== id);
+            localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+            renderGuruList();
+            renderHarian();
+            showToast('Guru dihapus', 'info');
+        }
+
+        // ==========================================
+        // 8. EXCEL IMPORT & EXPORT (SHEETJS)
+        // ==========================================
+        function downloadTemplateExcel() {
+            const rows = state.teachers.slice(0, 5).map((t, idx) => ({
+                'No': idx + 1,
+                'Nama': t.nama,
+                'PET': 0,
+                'PRO': 0,
+                'Keterangan': 'Hadir',
+                'Intra 1': 1, 'Intra 2': 1, 'Intra 3': 0, 'Intra 4': 0, 'Intra 5': 0,
+                'Intra 6': 0, 'Intra 7': 0, 'Intra 8': 0, 'Intra 9': 0, 'Intra 10': 0,
+                'BU 1': 0, 'BU 2': 0, 'BU 3': 0, 'BU 4': 0, 'BU 5': 0,
+                'BU 6': 0, 'BU 7': 0, 'BU 8': 0, 'BU 9': 0, 'BU 10': 0,
+                'Transport': 11
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Template Harian');
+            XLSX.writeFile(wb, 'Template_Piket_MTs_Zaha.xlsx');
+            showToast('Template Excel diunduh');
+        }
+
+        function exportHarianExcel() {
+            const d = state.activeDate;
+            const rows = state.teachers.map((t, idx) => {
+                const e = getEntry(d, t.id);
+                const sumI = e.intra.reduce((a, b) => a + b, 0);
+                const sumB = e.bu.reduce((a, b) => a + b, 0);
+                const obj = {
+                    'No': idx + 1,
+                    'Nama Guru': t.nama,
+                    'PET': e.pet,
+                    'PRO': e.pro,
+                    'GPA': e.gpa || 0,
+                    'Keterangan': e.ket || ''
+                };
+                for (let i = 0; i < 10; i++) obj[`Intra ${i + 1}`] = e.intra[i];
+                obj['Hadir'] = sumI;
+                for (let i = 0; i < 10; i++) obj[`BU ${i + 1}`] = e.bu[i];
+                obj['Hadir BU'] = sumB;
+                obj['Jumlah'] = sumI + sumB;
+                obj['Transport'] = e.transport;
+                return obj;
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            const dayNum = parseInt(d.slice(8, 10), 10);
+            XLSX.utils.book_append_sheet(wb, ws, `Tgl ${dayNum}`);
+            XLSX.writeFile(wb, `Catatan_Piket_${d}.xlsx`);
+            showToast(`Export Harian ${d} berhasil!`);
+        }
+
+        function exportRekapExcel() {
+            const rekap = calculateMonthlyRekap();
+            const monthLabel = `${MONTH_NAMES[state.selectedMonth].toUpperCase()} ${state.selectedYear}`;
+            const rows = rekap.map(r => {
+                const obj = { 'No': r.no, 'Nama Guru': r.nama };
+                state.cycleDates.forEach(d => {
+                    const dayNum = parseInt(d.slice(8, 10), 10);
+                    const e = state.records[d]?.[r.id];
+                    if (!e) { obj[`Tgl ${dayNum}`] = ''; return; }
+                    if (['S', 'I', 'A'].includes(e.ket)) {
+                        obj[`Tgl ${dayNum}`] = e.ket;
+                    } else {
+                        const tot = e.intra.reduce((x, y) => x + y, 0) + e.bu.reduce((x, y) => x + y, 0);
+                        obj[`Tgl ${dayNum}`] = tot > 0 ? tot : (e.ket === 'Hadir' ? 'H' : '');
+                    }
+                });
+                obj['Total Jam Intra'] = r.sumIntra;
+                obj['Total Jam BU'] = r.sumBu;
+                obj['Total Hadir'] = r.totalJam;
+                obj['Petasan'] = r.pet;
+                obj['Profatan'] = r.pro;
+                obj['GPA'] = r.gpa;
+                obj['Transport'] = r.transport;
+                obj['S'] = r.s;
+                obj['I'] = r.i;
+                obj['A'] = r.a;
+                return obj;
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, `REKAP ${monthLabel}`);
+            XLSX.writeFile(wb, `REKAP_${MONTH_NAMES[state.selectedMonth]}_${state.selectedYear}_MTs_Zaha.xlsx`);
+            showToast(`Export Rekap ${monthLabel} berhasil!`);
+        }
+
+        function handleImportExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                    let importedCount = 0;
+
+                    rawRows.forEach((row, idx) => {
+                        const keys = Object.keys(row);
+                        const namaKey = keys.find(k => ['nama', 'nama guru', 'nama asatidz'].includes(k.toLowerCase().trim()));
+                        const nama = namaKey ? String(row[namaKey]).trim() : '';
+                        if (!nama) return;
+
+                        let teacher = state.teachers.find(t => t.nama.toLowerCase() === nama.toLowerCase());
+                        if (!teacher) {
+                            teacher = { id: 'g_' + Date.now() + '_' + idx, nama };
+                            state.teachers.push(teacher);
+                        }
+                        const entry = getEntry(state.activeDate, teacher.id);
+                        if (row['PET'] !== undefined && row['PET'] !== '') entry.pet = Number(row['PET']) ? 1 : 0;
+                        if (row['PRO'] !== undefined && row['PRO'] !== '') entry.pro = Number(row['PRO']) ? 1 : 0;
+                        if (row['Keterangan']) entry.ket = String(row['Keterangan']).trim();
+                        for (let i = 0; i < 10; i++) {
+                            if (row[`Intra ${i + 1}`] !== undefined && row[`Intra ${i + 1}`] !== '') {
+                                entry.intra[i] = Number(row[`Intra ${i + 1}`]) ? 1 : 0;
+                            }
+                            if (row[`BU ${i + 1}`] !== undefined && row[`BU ${i + 1}`] !== '') {
+                                entry.bu[i] = Number(row[`BU ${i + 1}`]) ? 1 : 0;
+                            }
+                        }
+                        recalcTransport(entry);
+                        importedCount++;
+                    });
+
+                    localStorage.setItem(KEYS.TEACHERS, JSON.stringify(state.teachers));
+                    persistRecords(`Berhasil import ${importedCount} baris dari Excel`);
+                    renderHarian();
+                    renderRekap();
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal membaca file Excel', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // 9. INIT
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateClock();
+            setInterval(updateClock, 1000);
+            renderCycleDates();
+            setViewMode(state.viewMode);
+            switchTab('harian');
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
