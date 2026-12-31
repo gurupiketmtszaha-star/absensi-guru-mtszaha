@@ -224,7 +224,7 @@
                 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Back Up (1)</span>
                 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-indigo-500 inline-block"></span> PET / PRO</span>
                 <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-fuchsia-500 inline-block"></span> GPA (Minggu)</span>
-                <span><b>Transport</b> otomatis (11/0) atau ketik manual (klik ↺ untuk kembali otomatis)</span>
+                <span><b>Transport</b> otomatis = jumlah Intra + Back Up, atau ketik manual (klik ↺ untuk kembali otomatis)</span>
             </div>
 
             <!-- DESKTOP MATRIX TABLE VIEW -->
@@ -641,11 +641,14 @@
             if (entry.transportManual) return; // Respect manual override
             const sumIntra = entry.intra.reduce((a, b) => a + b, 0);
             const sumBu = entry.bu.reduce((a, b) => a + b, 0);
-            const hasActivity = entry.pet === 1 || entry.pro === 1 || entry.gpa === 1 || sumIntra > 0 || sumBu > 0 || entry.ket === 'Hadir';
-            if (hasActivity && entry.ket !== 'S' && entry.ket !== 'I' && entry.ket !== 'A') {
-                entry.transport = 11;
+            const totalJam = sumIntra + sumBu;
+            const hasActivity = entry.pet === 1 || entry.pro === 1 || entry.gpa === 1 || totalJam > 0 || entry.ket === 'Hadir';
+            if (['S', 'I', 'A'].includes(entry.ket)) {
+                entry.transport = 0;
+            } else if (hasActivity) {
+                entry.transport = totalJam;
                 if (!entry.ket) entry.ket = 'Hadir';
-            } else if (!hasActivity || ['S', 'I', 'A'].includes(entry.ket)) {
+            } else {
                 entry.transport = 0;
             }
         }
