@@ -569,7 +569,10 @@
         function scheduleAutoPush() {
             clearTimeout(autoSyncTimer);
             setSyncStatus('● Menunggu...', 'text-amber-200');
-            autoSyncTimer = setTimeout(() => syncPushToSheets(false), 2500);
+            autoSyncTimer = setTimeout(() => {
+                autoSyncTimer = null;
+                syncPushToSheets(false);
+            }, 2500);
         }
 
         async function syncPushToSheets(showFeedback = true) {
@@ -1421,6 +1424,13 @@
             lucide.createIcons();
             // Auto pull latest data from Google Sheets on open
             syncPullFromSheets(false);
+            // Auto-refresh setiap 15 detik (aman: dilewati jika sedang mengetik / menunggu kirim)
+            setInterval(() => {
+                const isTyping = document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
+                if (!document.hidden && !autoSyncTimer && !isTyping) {
+                    syncPullFromSheets(false);
+                }
+            }, 15000);
         });
     </script>
 </body>
